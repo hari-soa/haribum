@@ -1,1 +1,1 @@
-export const usernameIsValid = (username: string): boolean => /^[a-z0-9_]{3,24}$/.test(username);
+export const usernameIsValid = (username: string): boolean => /^[a-zA-Z0-9_]{3,30}$/.test(username);
