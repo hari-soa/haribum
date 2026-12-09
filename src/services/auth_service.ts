@@ -19,6 +19,9 @@ const googleClient = new OAuth2Client(config.googleClientId);
 const appleJwks = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'));
 
 const verifyGoogleToken = async (idToken: string): Promise<ProviderIdentity> => {
+  if (!config.googleClientId) {
+    throw new ProviderNotConfiguredError('google');
+  }
   try {
     const ticket = await googleClient.verifyIdToken({
       idToken,
@@ -34,12 +37,18 @@ const verifyGoogleToken = async (idToken: string): Promise<ProviderIdentity> => 
       displayName: payload.name,
       avatarUrl: payload.picture,
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof ProviderNotConfiguredError) {
+      throw error;
+    }
     throw new ProviderTokenError();
   }
 };
 
 const verifyAppleToken = async (idToken: string): Promise<ProviderIdentity> => {
+  if (!config.appleClientId) {
+    throw new ProviderNotConfiguredError('apple');
+  }
   try {
     const { payload } = await jwtVerify(idToken, appleJwks, {
       issuer: 'https://appleid.apple.com',
@@ -53,7 +62,10 @@ const verifyAppleToken = async (idToken: string): Promise<ProviderIdentity> => {
       email: typeof payload.email === 'string' ? payload.email : null,
       providerId: payload.sub,
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof ProviderNotConfiguredError) {
+      throw error;
+    }
     throw new ProviderTokenError();
   }
 };
@@ -114,6 +126,12 @@ const setUsername = async (userId: string, username: unknown) => {
 export class ProviderTokenError extends Error {
   constructor() {
     super('Provider ID token verification failed');
+  }
+}
+
+export class ProviderNotConfiguredError extends Error {
+  constructor(public readonly provider: AuthProvider) {
+    super(`${provider} sign-in is not configured`);
   }
 }
 

@@ -4,7 +4,7 @@ import * as authService from '../services/auth_service';
 import * as userModel from '../models/user_model';
 import { AuthRequest } from '../middlewares/auth';
 import { HttpError, isUniqueViolation, sendError } from '../utils/http_error';
-import { ProviderTokenError } from '../services/auth_service';
+import { ProviderNotConfiguredError, ProviderTokenError } from '../services/auth_service';
 
 const publicUser = (user: User): Omit<User, 'provider_id'> => {
   const { provider_id: _providerId, ...profile } = user;
@@ -24,6 +24,10 @@ const login = (provider: AuthProvider) => async (
     const result = await authService.loginWithProvider(provider, idToken);
     res.status(200).json({ ...result, user: publicUser(result.user) });
   } catch (error) {
+    if (error instanceof ProviderNotConfiguredError) {
+      sendError(res, new HttpError(503, 'provider_not_configured', `${error.provider} sign-in is not configured on this server`));
+      return;
+    }
     if (error instanceof ProviderTokenError) {
       sendError(res, new HttpError(401, 'invalid_provider_token', 'The provider ID token is invalid'));
       return;
