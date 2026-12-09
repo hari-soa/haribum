@@ -3,8 +3,10 @@ import test from 'node:test';
 import jwt from 'jsonwebtoken';
 
 test('public auth routes and protected API paths follow the shared contract', async () => {
-  process.env.DATABASE_URL = 'postgresql://localhost/haribum';
-  process.env.JWT_SECRET = 'unit-test-secret-that-is-long-enough-123456';
+  process.env.DB_NAME = 'haribum';
+  process.env.DB_USER = 'postgres';
+  process.env.DB_PASSWORD = 'password';
+  process.env.JWT_TOKEN = 'unit-test-secret-that-is-long-enough-123456';
   process.env.GOOGLE_CLIENT_ID = 'google-client-id-for-tests';
   process.env.APPLE_CLIENT_ID = 'apple-client-id-for-tests';
 
@@ -36,7 +38,7 @@ test('public auth routes and protected API paths follow the shared contract', as
 
     const accessToken = jwt.sign(
       { userId: '00000000-0000-4000-8000-000000000001', email: null },
-      process.env.JWT_SECRET
+      process.env.JWT_TOKEN
     );
     const invalidAlbum = await fetch(`${baseUrl}/albums/not-a-uuid`, {
       headers: { Authorization: `Bearer ${accessToken}` },
