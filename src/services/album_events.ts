@@ -31,7 +31,7 @@ export const subscribeToAlbumEvents = async (
   listener: (event: AlbumEvent) => void,
   onError: (error: Error) => void
 ): Promise<() => Promise<void>> => {
-  const client = new Client({ connectionString: config.databaseUrl });
+  const client = new Client(config.database);
   await client.connect();
   const onNotification = (message: { payload?: string }): void => {
     if (!message.payload) {
