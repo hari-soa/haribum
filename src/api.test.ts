@@ -32,6 +32,13 @@ test('public auth routes and protected API paths follow the shared contract', as
 
     const profile = await fetch(`${baseUrl}/auth/me`);
     assert.equal(profile.status, 401);
+    const profileBody = await profile.json() as { error: { code: string } };
+    assert.equal(profileBody.error.code, 'unauthorized');
+
+    const badToken = await fetch(`${baseUrl}/auth/me`, { headers: { Authorization: 'Bearer nope' } });
+    assert.equal(badToken.status, 401);
+    const badTokenBody = await badToken.json() as { error: { code: string } };
+    assert.equal(badTokenBody.error.code, 'invalid_token');
 
     const albums = await fetch(`${baseUrl}/albums`);
     assert.equal(albums.status, 401);
