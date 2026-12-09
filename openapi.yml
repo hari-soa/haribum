@@ -505,6 +505,15 @@ components:
         owner_id:
           type: string
           format: uuid
+        cover_url:
+          type: string
+          nullable: true
+        member_count:
+          type: integer
+          description: Number of accepted members. Returned by the album list.
+        media_count:
+          type: integer
+          description: Number of media items. Returned by the album list.
         created_at:
           type: string
           format: date-time
