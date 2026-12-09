@@ -386,6 +386,33 @@ paths:
           description: Upload exceeds the configured file size limit.
         '415':
           description: Unsupported media type or file content.
+  /albums/{album_id}/media/{media_id}:
+    delete:
+      summary: Delete a media item.
+      description: Only the member who uploaded the item can delete it.
+      parameters:
+        - $ref: '#/components/parameters/AlbumId'
+        - name: media_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Media deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The caller is not the uploader of this item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /albums/{album_id}/media/{media_id}/content:
     get:
       summary: Download a media item.
@@ -409,7 +436,7 @@ paths:
   /albums/{album_id}/events:
     get:
       summary: Subscribe to album events.
-      description: Authenticated server-sent event stream. Event names include album.renamed, invitation.created, invitation.accepted, invitation.declined, and media.created.
+      description: Authenticated server-sent event stream. Event names include album.renamed, invitation.created, invitation.accepted, invitation.declined, media.created, and media.deleted.
       parameters:
         - $ref: '#/components/parameters/AlbumId'
       responses:
