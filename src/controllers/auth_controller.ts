@@ -1,63 +1,100 @@
-import { Response } from 'express';
-import { AuthRequest } from '../middlewares/auth';
+import { Request, Response } from 'express';
+import { AuthProvider, User } from '../types';
 import * as authService from '../services/auth_service';
-import { AuthProvider } from '../types';
+import * as userModel from '../models/user_model';
+import { AuthRequest } from '../middlewares/auth';
+import { HttpError, isUniqueViolation, sendError } from '../utils/http_error';
+import { ProviderTokenError } from '../services/auth_service';
 
-const login = async (req: AuthRequest, res: Response): Promise<void> => {
+const publicUser = (user: User): Omit<User, 'provider_id'> => {
+  const { provider_id: _providerId, ...profile } = user;
+  return profile;
+};
+
+const login = (provider: AuthProvider) => async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const { id_token: idToken } = req.body ?? {};
+  if (typeof idToken !== 'string' || !idToken) {
+    sendError(res, new HttpError(400, 'invalid_request', 'id_token is required'));
+    return;
+  }
   try {
-    const { provider, id_token } = req.body;
-    if (!provider || !id_token) {
-      res.status(400).json({ error: 'provider and id_token are required' });
-      return;
-    }
-    if (provider !== 'google' && provider !== 'apple') {
-      res.status(400).json({ error: 'provider must be google or apple' });
-      return;
-    }
-    const result = await authService.loginWithProvider(provider as AuthProvider, id_token);
-    res.status(200).json(result);
+    const result = await authService.loginWithProvider(provider, idToken);
+    res.status(200).json({ ...result, user: publicUser(result.user) });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Authentication failed';
-    res.status(401).json({ error: message });
+    if (error instanceof ProviderTokenError) {
+      sendError(res, new HttpError(401, 'invalid_provider_token', 'The provider ID token is invalid'));
+      return;
+    }
+    sendError(res, error);
   }
 };
 
 const setUsername = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) {
+    sendError(res, new HttpError(401, 'unauthorized', 'Authentication is required'));
+    return;
+  }
   try {
-    if (!req.user) {
-      res.status(401).json({ error: 'Unauthorized' });
-      return;
-    }
-    const { username } = req.body;
-    if (!username) {
-      res.status(400).json({ error: 'username is required' });
-      return;
-    }
-    const user = await authService.setUsername(req.user.userId, username);
-    res.status(200).json({ user });
+    const user = await authService.setUsername(req.user.userId, req.body?.username);
+    res.status(200).json(publicUser(user));
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to set username';
-    const status = message.includes('taken') ? 409 : 400;
-    res.status(status).json({ error: message });
+    if (isUniqueViolation(error)) {
+      sendError(res, new HttpError(409, 'username_taken', 'That username is already in use'));
+      return;
+    }
+    sendError(res, error);
   }
 };
 
 const me = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) {
+    sendError(res, new HttpError(401, 'unauthorized', 'Authentication is required'));
+    return;
+  }
   try {
-    if (!req.user) {
-      res.status(401).json({ error: 'Unauthorized' });
-      return;
-    }
-    const userModel = await import('../models/user_model');
     const user = await userModel.findById(req.user.userId);
     if (!user) {
-      res.status(404).json({ error: 'User not found' });
+      sendError(res, new HttpError(404, 'user_not_found', 'User not found'));
       return;
     }
-    res.status(200).json({ user });
-  } catch {
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(200).json({ user: publicUser(user) });
+  } catch (error) {
+    sendError(res, error);
   }
 };
 
-export { login, setUsername, me };
+const updatePreferences = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) {
+    sendError(res, new HttpError(401, 'unauthorized', 'Authentication is required'));
+    return;
+  }
+  const { theme_preference: theme, custom_theme: customTheme } = req.body ?? {};
+  if (!['light', 'dark', 'system', 'custom'].includes(theme)) {
+    sendError(res, new HttpError(400, 'invalid_theme', 'theme_preference must be light, dark, system, or custom'));
+    return;
+  }
+  if (customTheme !== undefined &&
+      (!customTheme || typeof customTheme !== 'object' || Array.isArray(customTheme))) {
+    sendError(res, new HttpError(400, 'invalid_custom_theme', 'custom_theme must be an object'));
+    return;
+  }
+  if (theme === 'custom' && (!customTheme || typeof customTheme !== 'object' || Array.isArray(customTheme))) {
+    sendError(res, new HttpError(400, 'invalid_custom_theme', 'custom_theme must be an object when theme_preference is custom'));
+    return;
+  }
+  try {
+    const user = await userModel.updateTheme(req.user.userId, theme, customTheme);
+    if (!user) {
+      sendError(res, new HttpError(404, 'user_not_found', 'User not found'));
+      return;
+    }
+    res.status(200).json(publicUser(user));
+  } catch (error) {
+    sendError(res, error);
+  }
+};
+
+export { login, setUsername, me, updatePreferences };
