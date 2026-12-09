@@ -28,6 +28,8 @@ export interface Album {
   category: AlbumCategory;
   owner_id: string;
   cover_url: string | null;
+  member_count?: number;
+  media_count?: number;
   created_at: Date;
   updated_at: Date;
 }
