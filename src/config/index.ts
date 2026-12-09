@@ -1,29 +1,43 @@
 import dotenv from 'dotenv';
+import path from 'path';
 
 dotenv.config();
+
+const required = (name: string): string => {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value;
+};
+
+const jwtSecret = required('JWT_SECRET');
+if (jwtSecret.length < 32) {
+  throw new Error('JWT_SECRET must contain at least 32 characters');
+}
+
+const maxFileSize = Number(process.env.MAX_MEDIA_SIZE_BYTES || '52428800');
+if (!Number.isInteger(maxFileSize) || maxFileSize < 1) {
+  throw new Error('MAX_MEDIA_SIZE_BYTES must be a positive integer');
+}
+
+const jwtExpiresIn = Number(process.env.JWT_EXPIRES_IN_SECONDS || '3600');
+if (!Number.isInteger(jwtExpiresIn) || jwtExpiresIn < 1) {
+  throw new Error('JWT_EXPIRES_IN_SECONDS must be a positive integer');
+}
 
 const config = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
-  jwtSecret: process.env.JWT_TOKEN || 'dev_secret_change_me',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  db: {
-    host: process.env.DB_HOST || 'localhost',
-    port: parseInt(process.env.DB_PORT || '5432', 10),
-    name: process.env.DB_NAME || 'haribum',
-    user: process.env.DB_USER || 'postgres',
-    password: process.env.DB_PASSWORD || '',
-  },
-  google: {
-    clientId: process.env.GOOGLE_CLIENT_ID || '',
-  },
-  apple: {
-    clientId: process.env.APPLE_CLIENT_ID || '',
-    teamId: process.env.APPLE_TEAM_ID || '',
-    keyId: process.env.APPLE_KEY_ID || '',
-  },
-  uploadDir: process.env.UPLOAD_DIR || 'uploads',
-  maxFileSize: parseInt(process.env.MAX_FILE_SIZE || '52428800', 10),
+  jwtSecret,
+  jwtExpiresIn,
+  databaseUrl: required('DATABASE_URL'),
+  googleClientId: required('GOOGLE_CLIENT_ID'),
+  appleClientId: required('APPLE_CLIENT_ID'),
+  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  mediaStorage: process.env.MEDIA_STORAGE || 'local',
+  uploadDir: path.resolve(process.env.MEDIA_LOCAL_PATH || './storage/media'),
+  maxFileSize,
 };
 
 export default config;
