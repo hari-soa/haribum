@@ -13,6 +13,11 @@ router.get('/:album_id', validateUuidParams('album_id'), albumController.get);
 router.post('/:album_id/invitations', validateUuidParams('album_id'), albumController.invite);
 router.get('/:album_id/media', validateUuidParams('album_id'), albumController.listMedia);
 router.post('/:album_id/media', validateUuidParams('album_id'), albumController.uploadMedia);
+router.delete(
+  '/:album_id/media/:media_id',
+  validateUuidParams('album_id', 'media_id'),
+  albumController.deleteMedia
+);
 router.get(
   '/:album_id/media/:media_id/content',
   validateUuidParams('album_id', 'media_id'),

@@ -179,6 +179,31 @@ const uploadMedia = async (req: AuthRequest, res: Response): Promise<void> => {
   }
 };
 
+const deleteMedia = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.user) {
+    sendError(res, new HttpError(401, 'unauthorized', 'Authentication is required'));
+    return;
+  }
+  try {
+    await albumService.getAlbum(req.params.album_id, req.user.userId);
+    const media = await mediaModel.findById(req.params.media_id);
+    if (!media || media.album_id !== req.params.album_id) {
+      throw new HttpError(404, 'media_not_found', 'Media item not found');
+    }
+    if (media.uploader_id !== req.user.userId) {
+      throw new HttpError(403, 'forbidden', 'Only the uploader can delete this media item');
+    }
+    await mediaModel.remove(media.id);
+    if (media.storage_key) {
+      await storage.remove(media.storage_key);
+    }
+    await publishAlbumEvent(req.params.album_id, 'media.deleted', { media_id: media.id });
+    res.status(204).send();
+  } catch (error) {
+    sendError(res, error);
+  }
+};
+
 const downloadMedia = async (req: AuthRequest, res: Response): Promise<void> => {
   if (!req.user) {
     sendError(res, new HttpError(401, 'unauthorized', 'Authentication is required'));
@@ -251,4 +276,4 @@ const events = async (req: AuthRequest, res: Response): Promise<void> => {
   }
 };
 
-export { create, list, get, update, invite, listMedia, uploadMedia, downloadMedia, events };
+export { create, list, get, update, invite, listMedia, uploadMedia, deleteMedia, downloadMedia, events };
