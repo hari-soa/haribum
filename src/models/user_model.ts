@@ -6,11 +6,6 @@ const findById = async (id: string): Promise<User | null> => {
   return result.rows[0] || null;
 };
 
-const findByEmail = async (email: string): Promise<User | null> => {
-  const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
-  return result.rows[0] || null;
-};
-
 const findByProvider = async (provider: AuthProvider, providerId: string): Promise<User | null> => {
   const result = await pool.query(
     'SELECT * FROM users WHERE auth_provider = $1 AND provider_id = $2',
@@ -24,18 +19,27 @@ const findByUsername = async (username: string): Promise<User | null> => {
   return result.rows[0] || null;
 };
 
+const findByUsernames = async (usernames: string[]): Promise<User[]> => {
+  const result = await pool.query(
+    'SELECT * FROM users WHERE username = ANY($1::text[])',
+    [usernames]
+  );
+  return result.rows;
+};
+
 const create = async (data: {
-  email: string;
+  email: string | null;
+  username: string;
   auth_provider: AuthProvider;
   provider_id: string;
   display_name?: string;
   avatar_url?: string;
 }): Promise<User> => {
   const result = await pool.query(
-    `INSERT INTO users (email, auth_provider, provider_id, display_name, avatar_url)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO users (email, username, auth_provider, provider_id, display_name, avatar_url)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING *`,
-    [data.email, data.auth_provider, data.provider_id, data.display_name || null, data.avatar_url || null]
+    [data.email, data.username, data.auth_provider, data.provider_id, data.display_name || null, data.avatar_url || null]
   );
   return result.rows[0];
 };
@@ -62,9 +66,9 @@ const updateTheme = async (
 
 export {
   findById,
-  findByEmail,
   findByProvider,
   findByUsername,
+  findByUsernames,
   create,
   setUsername,
   updateTheme,

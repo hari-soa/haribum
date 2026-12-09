@@ -2,8 +2,8 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  email VARCHAR(255) UNIQUE NOT NULL,
-  username VARCHAR(50) UNIQUE,
+  email VARCHAR(255),
+  username VARCHAR(50) UNIQUE NOT NULL,
   display_name VARCHAR(100),
   avatar_url TEXT,
   auth_provider VARCHAR(20) NOT NULL CHECK (auth_provider IN ('google', 'apple')),
@@ -46,12 +46,40 @@ CREATE TABLE IF NOT EXISTS media (
   filename VARCHAR(255) NOT NULL,
   mime_type VARCHAR(100) NOT NULL,
   size_bytes BIGINT NOT NULL,
+  storage_key TEXT,
   width INTEGER,
   height INTEGER,
   duration_seconds INTEGER,
   caption TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE users ALTER COLUMN email DROP NOT NULL;
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_email_key;
+DO $$
+DECLARE
+  user_record RECORD;
+  generated_username TEXT;
+BEGIN
+  FOR user_record IN
+    SELECT id FROM users WHERE username IS NULL OR trim(username) = ''
+  LOOP
+    generated_username := 'user_' || substring(replace(user_record.id::text, '-', '') from 1 for 16);
+    LOOP
+      BEGIN
+        UPDATE users SET username = generated_username WHERE id = user_record.id;
+        EXIT;
+      EXCEPTION WHEN unique_violation THEN
+        generated_username := 'user_' || substring(md5(user_record.id::text || random()::text) from 1 for 19);
+      END;
+    END LOOP;
+  END LOOP;
+END
+$$;
+ALTER TABLE users ALTER COLUMN username SET NOT NULL;
+ALTER TABLE media ADD COLUMN IF NOT EXISTS storage_key TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_media_storage_key_unique
+  ON media(storage_key) WHERE storage_key IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);

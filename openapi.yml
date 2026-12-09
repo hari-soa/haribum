@@ -1,85 +1,68 @@
 openapi: 3.0.3
 info:
-  title: Haribum API
-  description: Shared photo album API with real-time synchronization
+  title: Haribum Shared Albums API
+  description: API for shared photo and video albums.
   version: 1.0.0
 servers:
   - url: http://localhost:3000
-    description: Local development
+security:
+  - bearerAuth: []
 paths:
-  /health:
+  /healthz:
     get:
-      summary: Health check
+      security: []
+      summary: Check API liveness
       responses:
         '200':
-          description: Service is healthy
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: ok
-  /api/auth/login:
+          description: API is running.
+  /auth/google:
     post:
-      summary: Login with Google or Apple
+      security: []
+      summary: Sign in with Google
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - provider
-                - id_token
-              properties:
-                provider:
-                  type: string
-                  enum: [google, apple]
-                id_token:
-                  type: string
+              $ref: '#/components/schemas/ProviderToken'
       responses:
         '200':
-          description: Authentication successful
+          description: API access token and user.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Authentication failed
-  /api/auth/username:
+          $ref: '#/components/responses/Unauthorized'
+  /auth/apple:
     post:
-      summary: Set unique username after first login
-      security:
-        - bearerAuth: []
+      security: []
+      summary: Sign in with Apple
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - username
-              properties:
-                username:
-                  type: string
-                  minLength: 3
-                  maxLength: 30
-                  pattern: '^[a-zA-Z0-9_]+$'
+              $ref: '#/components/schemas/ProviderToken'
       responses:
         '200':
-          description: Username set
-        '409':
-          description: Username already taken
-  /api/auth/me:
+          description: API access token and user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/me:
     get:
-      summary: Get current user profile
-      security:
-        - bearerAuth: []
+      summary: Get the authenticated user profile.
       responses:
         '200':
-          description: Current user
+          description: User profile.
           content:
             application/json:
               schema:
@@ -87,14 +70,74 @@ paths:
                 properties:
                   user:
                     $ref: '#/components/schemas/User'
-  /api/albums:
-    get:
-      summary: List albums for current user
-      security:
-        - bearerAuth: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /auth/username:
+    put:
+      summary: Set the authenticated user's username.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username]
+              properties:
+                username:
+                  type: string
+                  pattern: '^[a-zA-Z0-9_]{3,30}$'
       responses:
         '200':
-          description: List of albums
+          description: Updated user profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /auth/preferences:
+    put:
+      summary: Update light, dark, system, or custom theme preferences.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [theme_preference]
+              properties:
+                theme_preference:
+                  type: string
+                  enum: [light, dark, system, custom]
+                custom_theme:
+                  type: object
+      responses:
+        '200':
+          description: Updated user profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /albums:
+    get:
+      summary: List albums the authenticated user belongs to.
+      responses:
+        '200':
+          description: Albums.
           content:
             application/json:
               schema:
@@ -104,139 +147,321 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Album'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
-      summary: Create a new album
-      security:
-        - bearerAuth: []
+      summary: Create an album and invite its initial members.
+      description: One initial invitee creates a friends album; multiple invitees create a group album.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-                - name
-                - category
+              required: [name, member_usernames]
               properties:
                 name:
                   type: string
-                category:
-                  type: string
-                  enum: [friends, group]
+                  minLength: 1
+                  maxLength: 100
+                member_usernames:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items:
+                    type: string
+                  maxItems: 49
       responses:
         '201':
-          description: Album created
-  /api/albums/{id}:
-    get:
-      summary: Get album details with members
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          description: Album details
-        '403':
-          description: Not a member
+          description: Album and pending invitations created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  album:
+                    $ref: '#/components/schemas/Album'
+                  invitations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AlbumMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          description: Album not found
-    patch:
-      summary: Update album name or cover
-      security:
-        - bearerAuth: []
+          $ref: '#/components/responses/NotFound'
+  /albums/{album_id}:
+    get:
+      summary: Get album details and member records.
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                name:
-                  type: string
-                cover_url:
-                  type: string
+        - $ref: '#/components/parameters/AlbumId'
       responses:
         '200':
-          description: Album updated
-  /api/albums/{id}/invite:
-    post:
-      summary: Invite user by username
-      security:
-        - bearerAuth: []
+          description: Album and members.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  album:
+                    $ref: '#/components/schemas/AlbumWithMembers'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      summary: Rename an album.
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: '#/components/parameters/AlbumId'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-                - username
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+      responses:
+        '200':
+          description: Updated album.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Album'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /albums/{album_id}/invitations:
+    post:
+      summary: Invite a user to an album by username.
+      description: Any album member can invite another user.
+      parameters:
+        - $ref: '#/components/parameters/AlbumId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username]
               properties:
                 username:
                   type: string
+                  pattern: '^[a-zA-Z0-9_]{3,30}$'
       responses:
         '201':
-          description: Invitation sent
-  /api/albums/{id}/respond:
+          description: Invitation created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /invitations:
+    get:
+      summary: List pending invitations received by the user.
+      responses:
+        '200':
+          description: Invitations.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invitations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Invitation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /invitations/{invitation_id}/accept:
     post:
-      summary: Accept or reject album invitation
-      security:
-        - bearerAuth: []
+      summary: Accept an invitation.
       parameters:
-        - name: id
+        - $ref: '#/components/parameters/InvitationId'
+      responses:
+        '200':
+          description: Invitation accepted and membership established.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /invitations/{invitation_id}/decline:
+    post:
+      summary: Decline an invitation.
+      parameters:
+        - $ref: '#/components/parameters/InvitationId'
+      responses:
+        '200':
+          description: Invitation declined.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /albums/{album_id}/media:
+    get:
+      summary: List an album's media items.
+      parameters:
+        - $ref: '#/components/parameters/AlbumId'
+      responses:
+        '200':
+          description: Media items.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  media:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Media'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      summary: Upload media to an album.
+      description: Accepts JPEG, PNG, GIF, WebP, MP4, QuickTime, or WebM uploads up to the configured size limit.
+      parameters:
+        - $ref: '#/components/parameters/AlbumId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Stored media record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Upload exceeds the configured file size limit.
+        '415':
+          description: Unsupported media type or file content.
+  /albums/{album_id}/media/{media_id}/content:
+    get:
+      summary: Download a media item.
+      parameters:
+        - $ref: '#/components/parameters/AlbumId'
+        - name: media_id
           in: path
           required: true
           schema:
             type: string
             format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - accept
-              properties:
-                accept:
-                  type: boolean
       responses:
         '200':
-          description: Response recorded
+          description: Media file bytes.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /albums/{album_id}/events:
+    get:
+      summary: Subscribe to album events.
+      description: Authenticated server-sent event stream. Event names include album.renamed, invitation.created, invitation.accepted, invitation.declined, and media.created.
+      parameters:
+        - $ref: '#/components/parameters/AlbumId'
+      responses:
+        '200':
+          description: Server-sent event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  parameters:
+    AlbumId:
+      name: album_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InvitationId:
+      name: invitation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   schemas:
+    ProviderToken:
+      type: object
+      required: [id_token]
+      properties:
+        id_token:
+          type: string
     User:
       type: object
       properties:
         id:
           type: string
           format: uuid
-        email:
-          type: string
         username:
+          type: string
+        email:
           type: string
           nullable: true
         display_name:
@@ -251,9 +476,21 @@ components:
         theme_preference:
           type: string
           enum: [light, dark, system, custom]
-        created_at:
+        custom_theme:
+          type: object
+          nullable: true
+    AuthResponse:
+      type: object
+      properties:
+        access_token:
           type: string
-          format: date-time
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
+          type: integer
+        user:
+          $ref: '#/components/schemas/User'
     Album:
       type: object
       properties:
@@ -268,18 +505,110 @@ components:
         owner_id:
           type: string
           format: uuid
-        cover_url:
-          type: string
-          nullable: true
         created_at:
           type: string
           format: date-time
-    AuthResponse:
+    AlbumWithMembers:
+      allOf:
+        - $ref: '#/components/schemas/Album'
+        - type: object
+          properties:
+            members:
+              type: array
+              items:
+                $ref: '#/components/schemas/AlbumMember'
+    AlbumMember:
       type: object
       properties:
-        token:
+        id:
           type: string
-        user:
-          $ref: '#/components/schemas/User'
-        needs_username:
-          type: boolean
+          format: uuid
+        album_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, accepted, rejected]
+        invited_by:
+          type: string
+          format: uuid
+          nullable: true
+    Invitation:
+      allOf:
+        - $ref: '#/components/schemas/AlbumMember'
+        - type: object
+          properties:
+            album_name:
+              type: string
+            inviter_username:
+              type: string
+              nullable: true
+            invitee_username:
+              type: string
+            created_at:
+              type: string
+              format: date-time
+    Media:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        album_id:
+          type: string
+          format: uuid
+        uploader_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [photo, video]
+        mime_type:
+          type: string
+        filename:
+          type: string
+        size_bytes:
+          type: integer
+        url:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+  responses:
+    BadRequest:
+      description: Invalid request body or input.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing or invalid authentication.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found or not visible to the caller.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Resource conflicts with existing state.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

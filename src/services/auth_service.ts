@@ -1,91 +1,120 @@
+import { randomBytes } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import config from '../config';
 import * as userModel from '../models/user_model';
+import { AuthProvider, AuthResponse } from '../types';
+import { HttpError, isUniqueViolation } from '../utils/http_error';
 import { signToken } from '../utils/jwt';
-import { AuthResponse, AuthProvider } from '../types';
+import { usernameIsValid } from './username_rules';
 
-const googleClient = new OAuth2Client(config.google.clientId);
+interface ProviderIdentity {
+  email: string | null;
+  providerId: string;
+  displayName?: string;
+  avatarUrl?: string;
+}
 
-const verifyGoogleToken = async (idToken: string) => {
-  const ticket = await googleClient.verifyIdToken({
-    idToken,
-    audience: config.google.clientId,
-  });
-  const payload = ticket.getPayload();
-  if (!payload || !payload.email || !payload.sub) {
-    throw new Error('Invalid Google token');
+const googleClient = new OAuth2Client(config.googleClientId);
+const appleJwks = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'));
+
+const verifyGoogleToken = async (idToken: string): Promise<ProviderIdentity> => {
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken,
+      audience: config.googleClientId,
+    });
+    const payload = ticket.getPayload();
+    if (!payload?.sub || payload.email_verified === false) {
+      throw new Error('Unverified Google identity');
+    }
+    return {
+      email: payload.email ?? null,
+      providerId: payload.sub,
+      displayName: payload.name,
+      avatarUrl: payload.picture,
+    };
+  } catch {
+    throw new ProviderTokenError();
   }
-  return {
-    email: payload.email,
-    providerId: payload.sub,
-    displayName: payload.name,
-    avatarUrl: payload.picture,
-  };
 };
 
-const verifyAppleToken = async (idToken: string) => {
-  const parts = idToken.split('.');
-  if (parts.length !== 3) {
-    throw new Error('Invalid Apple token');
+const verifyAppleToken = async (idToken: string): Promise<ProviderIdentity> => {
+  try {
+    const { payload } = await jwtVerify(idToken, appleJwks, {
+      issuer: 'https://appleid.apple.com',
+      audience: config.appleClientId,
+      algorithms: ['RS256'],
+    });
+    if (typeof payload.sub !== 'string' || !payload.sub) {
+      throw new Error('Apple identity subject is missing');
+    }
+    return {
+      email: typeof payload.email === 'string' ? payload.email : null,
+      providerId: payload.sub,
+    };
+  } catch {
+    throw new ProviderTokenError();
   }
-  const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
-  if (!payload.sub || !payload.email) {
-    throw new Error('Invalid Apple token payload');
-  }
-  return {
-    email: payload.email as string,
-    providerId: payload.sub as string,
-    displayName: payload.name || undefined,
-    avatarUrl: undefined,
-  };
 };
 
 const loginWithProvider = async (
   provider: AuthProvider,
   idToken: string
 ): Promise<AuthResponse> => {
-  let identity;
-  if (provider === 'google') {
-    identity = await verifyGoogleToken(idToken);
-  } else {
-    identity = await verifyAppleToken(idToken);
-  }
-
+  const identity = provider === 'google'
+    ? await verifyGoogleToken(idToken)
+    : await verifyAppleToken(idToken);
   let user = await userModel.findByProvider(provider, identity.providerId);
-  if (!user) {
-    user = await userModel.findByEmail(identity.email);
-    if (!user) {
+
+  for (let attempt = 0; !user && attempt < 3; attempt += 1) {
+    try {
       user = await userModel.create({
         email: identity.email,
+        username: `user_${randomBytes(8).toString('hex')}`,
         auth_provider: provider,
         provider_id: identity.providerId,
         display_name: identity.displayName,
         avatar_url: identity.avatarUrl,
       });
+    } catch (error) {
+      user = await userModel.findByProvider(provider, identity.providerId);
+      if (!user && !isUniqueViolation(error)) {
+        throw error;
+      }
     }
   }
 
-  const token = signToken({ userId: user.id, email: user.email });
+  if (!user) {
+    throw new Error('Unable to allocate a unique username after retries');
+  }
   return {
-    token,
+    access_token: signToken({ userId: user.id, email: user.email }),
+    token_type: 'Bearer',
+    expires_in: config.jwtExpiresIn,
     user,
-    needs_username: !user.username,
   };
 };
 
-const setUsername = async (userId: string, username: string) => {
-  const existing = await userModel.findByUsername(username);
-  if (existing) {
-    throw new Error('Username already taken');
+const setUsername = async (userId: string, username: unknown) => {
+  if (typeof username !== 'string' || !usernameIsValid(username)) {
+    throw new HttpError(400, 'invalid_username', 'Username must be 3-30 letters, digits, or underscores');
   }
-  if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
-    throw new Error('Username must be 3-30 characters, alphanumeric or underscore');
+  const existing = await userModel.findByUsername(username);
+  if (existing && existing.id !== userId) {
+    throw new HttpError(409, 'username_taken', 'That username is already in use');
   }
   const user = await userModel.setUsername(userId, username);
   if (!user) {
-    throw new Error('User not found');
+    throw new HttpError(404, 'user_not_found', 'User not found');
   }
   return user;
 };
+
+export class ProviderTokenError extends Error {
+  constructor() {
+    super('Provider ID token verification failed');
+  }
+}
 
 export { loginWithProvider, setUsername };
