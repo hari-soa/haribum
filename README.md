@@ -10,7 +10,7 @@ TypeScript REST API for shared photo and video albums. It uses Express, PostgreS
 
 ## Local setup
 
-1. Copy `.env.example` to `.env` and set `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_TOKEN` (at least 32 characters), `GOOGLE_CLIENT_ID`, and `APPLE_CLIENT_ID`. `DB_HOST` and `DB_PORT` default to `localhost` and `5432`.
+1. Copy `.env.example` to `.env` and set `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_TOKEN` (at least 32 characters), `DB_HOST` and `DB_PORT` default to `localhost` and `5432`. `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID` are optional: the server starts without them and `POST /auth/google` or `POST /auth/apple` answers `503` until the matching ID is set.
 2. Install dependencies with `npm install`.
 3. Create the database named in `DB_NAME` and run `npm run migrate`.
 4. Start the API with `npm run dev`. The default address is `http://localhost:3000`.

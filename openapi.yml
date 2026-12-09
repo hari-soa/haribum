@@ -36,6 +36,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ProviderNotConfigured'
   /auth/apple:
     post:
       security: []
@@ -57,6 +59,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ProviderNotConfigured'
   /auth/me:
     get:
       summary: Get the authenticated user profile.
@@ -624,6 +628,12 @@ components:
             message:
               type: string
   responses:
+    ProviderNotConfigured:
+      description: The identity provider client ID is not configured on the server.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     BadRequest:
       description: Invalid request body or input.
       content:
