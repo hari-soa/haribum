@@ -21,7 +21,7 @@ The `.env` file is ignored by Git. `GET /healthz` provides a liveness response.
 
 Send a provider ID token to `POST /auth/google` or `POST /auth/apple` as `{ "id_token": "..." }`. The API validates the signature, issuer, and configured audience with the identity provider before creating or locating a user. It returns a short-lived API JWT. Send it on protected requests as `Authorization: Bearer <access_token>`. The provider subject is persisted; client-supplied identity data is not trusted. Accounts are keyed by provider subject, so using a different provider creates a separate account even if the email matches; cross-provider account linking is not included.
 
-Every user is assigned a globally unique provisional username and can set a public username with `PUT /auth/username`. Usernames are 3-24 lowercase letters, digits, or underscores. `PUT /auth/preferences` stores light, dark, system, or custom theme preferences for the user's account.
+Every user is assigned a globally unique provisional username and can set a public username with `PUT /auth/username`. Usernames are 3-30 letters, digits, or underscores. `PUT /auth/preferences` stores light, dark, system, or custom theme preferences for the user's account.
 
 ## Albums and invitations
 
