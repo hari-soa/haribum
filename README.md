@@ -17,6 +17,10 @@ TypeScript REST API for shared photo and video albums. It uses Express, PostgreS
 
 The `.env` file is ignored by Git. `GET /healthz` provides a liveness response.
 
+## Keep-alive
+
+Free hosting plans put idle services to sleep. When `KEEP_ALIVE_URL` (or the `RENDER_EXTERNAL_URL` variable that Render sets automatically) is defined, the server requests its own `GET /healthz` every 14 minutes. Without either variable the ping is disabled, so local development is not affected. A service that is already asleep cannot wake itself; the ping only prevents it from falling asleep.
+
 ## Authentication
 
 Send a provider ID token to `POST /auth/google` or `POST /auth/apple` as `{ "id_token": "..." }`. The API validates the signature, issuer, and configured audience with the identity provider before creating or locating a user. It returns a short-lived API JWT. Send it on protected requests as `Authorization: Bearer <access_token>`. The provider subject is persisted; client-supplied identity data is not trusted. Accounts are keyed by provider subject, so using a different provider creates a separate account even if the email matches; cross-provider account linking is not included.
