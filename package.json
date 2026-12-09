@@ -9,7 +9,7 @@
     "dev": "tsx watch src/server.ts",
     "migrate": "tsx src/database/migrate.ts",
     "lint": "eslint src --ext .ts",
-    "test": "tsx --test src/api.test.ts src/services/auth_service.test.ts"
+    "test": "tsx --test src/api.test.ts src/services/auth_service.test.ts src/services/keep_alive.test.ts"
   },
   "keywords": [
     "album",
