@@ -54,6 +54,17 @@ test('public auth routes and protected API paths follow the shared contract', as
     const invalidAlbumBody = await invalidAlbum.json() as { error: { code: string } };
     assert.equal(invalidAlbumBody.error.code, 'invalid_identifier');
 
+    const invalidMediaDelete = await fetch(`${baseUrl}/albums/${'0'.repeat(8)}-0000-4000-8000-000000000001/media/not-a-uuid`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    assert.equal(invalidMediaDelete.status, 400);
+
+    const anonymousMediaDelete = await fetch(`${baseUrl}/albums/00000000-0000-4000-8000-000000000001/media/00000000-0000-4000-8000-000000000002`, {
+      method: 'DELETE',
+    });
+    assert.equal(anonymousMediaDelete.status, 401);
+
     const invalidInvitation = await fetch(`${baseUrl}/invitations/not-a-uuid/accept`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
