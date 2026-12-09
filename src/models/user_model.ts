@@ -6,11 +6,6 @@ const findById = async (id: string): Promise<User | null> => {
   return result.rows[0] || null;
 };
 
-const findByEmail = async (email: string): Promise<User | null> => {
-  const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
-  return result.rows[0] || null;
-};
-
 const findByProvider = async (provider: AuthProvider, providerId: string): Promise<User | null> => {
   const result = await pool.query(
     'SELECT * FROM users WHERE auth_provider = $1 AND provider_id = $2',
@@ -25,7 +20,7 @@ const findByUsername = async (username: string): Promise<User | null> => {
 };
 
 const create = async (data: {
-  email: string;
+  email: string | null;
   auth_provider: AuthProvider;
   provider_id: string;
   display_name?: string;
@@ -62,7 +57,6 @@ const updateTheme = async (
 
 export {
   findById,
-  findByEmail,
   findByProvider,
   findByUsername,
   create,
