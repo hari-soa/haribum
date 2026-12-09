@@ -45,6 +45,7 @@ const config = {
   },
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   appleClientId: process.env.APPLE_CLIENT_ID || '',
+  keepAliveUrl: process.env.KEEP_ALIVE_URL || process.env.RENDER_EXTERNAL_URL || '',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   mediaStorage: process.env.MEDIA_STORAGE || 'local',
   uploadDir: path.resolve(process.env.MEDIA_LOCAL_PATH || './storage/media'),
