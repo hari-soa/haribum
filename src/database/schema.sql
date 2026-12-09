@@ -2,7 +2,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  email VARCHAR(255) UNIQUE NOT NULL,
+  email VARCHAR(255),
   username VARCHAR(50) UNIQUE,
   display_name VARCHAR(100),
   avatar_url TEXT,
@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   UNIQUE (auth_provider, provider_id)
 );
+
+ALTER TABLE users ALTER COLUMN email DROP NOT NULL;
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_email_key;
 
 CREATE TABLE IF NOT EXISTS albums (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
