@@ -16,7 +16,9 @@ import { usernameIsValid } from './username_rules';
 test("username validation accepts public username format only", () => {
   assert.equal(usernameIsValid('photo_friend_7'), true);
   assert.equal(usernameIsValid('ab'), false);
-  assert.equal(usernameIsValid('UpperCase'), false);
+  assert.equal(usernameIsValid('UpperCase'), true);
+  assert.equal(usernameIsValid('a'.repeat(30)), true);
+  assert.equal(usernameIsValid('a'.repeat(31)), false);
   assert.equal(usernameIsValid('contains-space'), false);
 });
 
