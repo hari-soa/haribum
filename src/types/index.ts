@@ -10,7 +10,7 @@ export type MediaType = 'photo' | 'video';
 
 export interface User {
   id: string;
-  email: string;
+  email: string | null;
   username: string | null;
   display_name: string | null;
   avatar_url: string | null;
@@ -61,7 +61,7 @@ export interface Media {
 
 export interface JwtPayload {
   userId: string;
-  email: string;
+  email: string | null;
 }
 
 export interface AuthResponse {
