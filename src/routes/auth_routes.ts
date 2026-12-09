@@ -4,8 +4,10 @@ import authMiddleware from '../middlewares/auth';
 
 const router = Router();
 
-router.post('/login', authController.login);
-router.post('/username', authMiddleware, authController.setUsername);
+router.post('/google', authController.login('google'));
+router.post('/apple', authController.login('apple'));
+router.put('/username', authMiddleware, authController.setUsername);
 router.get('/me', authMiddleware, authController.me);
+router.put('/preferences', authMiddleware, authController.updatePreferences);
 
 export default router;
