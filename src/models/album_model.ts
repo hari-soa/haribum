@@ -44,7 +44,11 @@ const findById = async (id: string): Promise<Album | null> => {
 
 const findByUser = async (userId: string): Promise<Album[]> => {
   const result = await pool.query(
-    `SELECT a.* FROM albums a
+    `SELECT a.*,
+            (SELECT COUNT(*)::int FROM album_members m
+             WHERE m.album_id = a.id AND m.status = 'accepted') AS member_count,
+            (SELECT COUNT(*)::int FROM media md WHERE md.album_id = a.id) AS media_count
+     FROM albums a
      INNER JOIN album_members am ON a.id = am.album_id
      WHERE am.user_id = $1 AND am.status = 'accepted'
      ORDER BY a.updated_at DESC`,
