@@ -5,11 +5,15 @@ import { JwtPayload } from '../types';
 const signToken = (payload: JwtPayload): string => {
   return jwt.sign(payload, config.jwtSecret, {
     expiresIn: config.jwtExpiresIn,
-  } as jwt.SignOptions);
+  });
 };
 
 const verifyToken = (token: string): JwtPayload => {
-  return jwt.verify(token, config.jwtSecret) as JwtPayload;
+  const payload = jwt.verify(token, config.jwtSecret);
+  if (typeof payload === 'string' || typeof payload.userId !== 'string') {
+    throw new Error('Invalid JWT payload');
+  }
+  return payload as JwtPayload;
 };
 
 export { signToken, verifyToken };
