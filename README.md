@@ -33,7 +33,7 @@ The `GET /invitations` endpoint lists invitations for the signed-in user. Accept
 
 Upload one multipart field named `file` to `POST /albums/{album_id}/media`. JPEG, PNG, GIF, WebP, MP4, QuickTime, and WebM files are accepted up to `MAX_MEDIA_SIZE_BYTES` (50 MiB by default); uploads are checked against their declared file signature. Media is stored locally under `MEDIA_LOCAL_PATH` by the local storage adapter, and authenticated downloads are served through the API. Select the storage provider with `MEDIA_STORAGE`; `local` is included, and the adapter interface allows another provider to be added without changing album controllers.
 
-Subscribe to `GET /albums/{album_id}/events` for real-time updates. The API uses PostgreSQL `LISTEN/NOTIFY`, so connected API instances receive album events. Clients should reconnect after a dropped stream and may use each event's `id` to detect gaps.
+Subscribe to `GET /albums/{album_id}/events` for real-time updates. The API uses PostgreSQL `LISTEN/NOTIFY`, so connected API instances receive album events. Events are not replayed after reconnect; clients should refresh the album and its media after a dropped stream.
 
 ## API contract and errors
 
