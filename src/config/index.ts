@@ -11,9 +11,14 @@ const required = (name: string): string => {
   return value;
 };
 
-const jwtSecret = required('JWT_SECRET');
+const jwtSecret = required('JWT_TOKEN');
 if (jwtSecret.length < 32) {
-  throw new Error('JWT_SECRET must contain at least 32 characters');
+  throw new Error('JWT_TOKEN must contain at least 32 characters');
+}
+
+const dbPort = Number(process.env.DB_PORT || '5432');
+if (!Number.isInteger(dbPort) || dbPort < 1) {
+  throw new Error('DB_PORT must be a positive integer');
 }
 
 const maxFileSize = Number(process.env.MAX_MEDIA_SIZE_BYTES || '52428800');
@@ -31,7 +36,13 @@ const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   jwtSecret,
   jwtExpiresIn,
-  databaseUrl: required('DATABASE_URL'),
+  database: {
+    host: process.env.DB_HOST || 'localhost',
+    port: dbPort,
+    database: required('DB_NAME'),
+    user: required('DB_USER'),
+    password: required('DB_PASSWORD'),
+  },
   googleClientId: required('GOOGLE_CLIENT_ID'),
   appleClientId: required('APPLE_CLIENT_ID'),
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
